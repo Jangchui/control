@@ -174,12 +174,25 @@ class LocalTransportServer {
     InternetAddress? bindAddress,
   }) async {
     await stop();
-    final server = await SecureServerSocket.bind(
-      bindAddress ?? InternetAddress.anyIPv4,
-      port,
-      securityContext,
-      shared: true,
-    );
+    final targetAddress = bindAddress ?? InternetAddress.anyIPv4;
+    late final SecureServerSocket server;
+    try {
+      server = await SecureServerSocket.bind(
+        targetAddress,
+        port,
+        securityContext,
+        shared: true,
+      );
+    } on SocketException {
+      if (port == 0) rethrow;
+      // Fallback to an available ephemeral port if default port is excluded/busy.
+      server = await SecureServerSocket.bind(
+        targetAddress,
+        0,
+        securityContext,
+        shared: true,
+      );
+    }
     _server = server;
     server.listen(
       (SecureSocket socket) {

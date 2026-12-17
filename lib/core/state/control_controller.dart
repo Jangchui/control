@@ -321,16 +321,16 @@ class ControlController extends ChangeNotifier {
     _startupError = null;
 
     try {
-      final loaded = await _identityStore.loadOrCreate();
-      _identityState = loaded;
-      localDeviceId = loaded.deviceId;
-      localFingerprint = loaded.sha256Fingerprint;
       if (isReceiverRole || _identityStore.isPortableMode) {
         _sessionLogFile = await _identityStore.resolveSessionLogFile();
         if (_sessionLogFile != null) {
           await _trimSessionLogIfOversized(_sessionLogFile!);
         }
       }
+      final loaded = await _identityStore.loadOrCreate();
+      _identityState = loaded;
+      localDeviceId = loaded.deviceId;
+      localFingerprint = loaded.sha256Fingerprint;
       _trustedPeers
         ..clear()
         ..addAll(loaded.trustedPeers);
@@ -370,8 +370,13 @@ class ControlController extends ChangeNotifier {
             unawaited(_autoConnectDiscoveredPeers());
           }
         });
-      } on SocketException catch (error) {
-        _startupError = 'Discovery unavailable: ${error.message}';
+      } on Object catch (error) {
+        _startupError = 'Discovery unavailable: $error';
+        _recordSessionLog(
+          SessionLogCategory.session,
+          'Discovery warning',
+          detail: '$error',
+        );
       }
 
       _servicesRunning = true;
@@ -411,12 +416,17 @@ class ControlController extends ChangeNotifier {
           SessionLogCategory.session,
           '${isReceiverRole ? 'Receiver' : 'Controller'} started',
           detail:
-              'TLS port ${_transportServer.boundPort ?? AppConfig.effectiveTransportPort} • FP $formattedFingerprint',
+              'TLS port ${_transportServer.boundPort ?? AppConfig.effectiveTransportPort} • FP $formattedFingerprint • IPs: ${_diagnostics.localAddresses.join(', ')}',
         );
       }
       _updateRecoveryAndBackgroundState();
-    } on SocketException catch (error) {
-      _startupError = 'TLS transport unavailable: ${error.message}';
+    } on Object catch (error) {
+      _startupError = 'Service startup failed: $error';
+      _recordSessionLog(
+        SessionLogCategory.session,
+        'Startup error',
+        detail: '$error',
+      );
       await refreshDiagnostics();
     }
     _safeNotifyListeners();

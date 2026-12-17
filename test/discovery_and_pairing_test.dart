@@ -2,8 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:control/core/crypto/identity_service.dart';
+import 'package:control/core/crypto/identity_store.dart';
 import 'package:control/core/discovery/discovery_service.dart';
 import 'package:control/core/models/device.dart';
+import 'package:control/core/state/control_controller.dart';
+import 'package:control/core/transport/local_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -126,6 +129,29 @@ void main() {
         await receiverDiscovery.dispose();
         await controllerDiscovery.dispose();
       }
+    });
+
+    test('ControlController.startServices succeeds with mDNS enabled on all OSes',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('control_win_start_');
+      addTearDown(() => dir.delete(recursive: true));
+
+      final controller = ControlController(
+        identityStore: IdentityStore(storageDirectory: dir),
+        discoveryService: UdpDiscoveryService(
+          discoveryPort: 0,
+          enableMdns: true,
+        ),
+        transportServer: LocalTransportServer(port: 0),
+        localPlatform: DevicePlatform.windows,
+        localDeviceName: 'WindowsTestHost',
+      );
+      addTearDown(controller.disposeAsync);
+
+      await controller.startServices(bindAddress: InternetAddress.loopbackIPv4);
+      expect(controller.servicesRunning, isTrue);
+      expect(controller.boundTransportPort, isNotNull);
+      expect(controller.startupError, isNull);
     });
   });
 }

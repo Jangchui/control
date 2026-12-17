@@ -61,4 +61,5 @@ jobs:
         with:
           name: control-windows-portable
           path: control-windows-portable/
+          include-hidden-files: true
           if-no-files-found: error

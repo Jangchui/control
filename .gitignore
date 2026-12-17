@@ -51,3 +51,6 @@ windows/flutter/ephemeral/
 linux/flutter/ephemeral/
 test/portable/*.apk
 test/portable/*.apk.sha1
+test/portable/windows_portable/*.exe
+test/portable/windows_portable/*.dll
+test/portable/windows_portable/data/

@@ -226,8 +226,25 @@ class IdentityStore {
   Future<void> save(LocalIdentityState state) async {
     final file = await _resolveStoreFile();
     if (file == null) return;
-    await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode(state.toJson()), flush: true);
+    try {
+      await file.parent.create(recursive: true);
+      await file.writeAsString(jsonEncode(state.toJson()), flush: true);
+    } on FileSystemException {
+      // Fallback to user app-support directory if portable folder is read-only.
+      if (_storageDirectory == null) {
+        try {
+          final fallbackDir = await getApplicationSupportDirectory();
+          final fallbackFile = File('${fallbackDir.path}/$_fileName');
+          await fallbackFile.parent.create(recursive: true);
+          await fallbackFile.writeAsString(
+            jsonEncode(state.toJson()),
+            flush: true,
+          );
+        } on Object {
+          // Ignore if fallback storage is also unavailable.
+        }
+      }
+    }
   }
 
   static const String portableMarkerFile = '.portable';

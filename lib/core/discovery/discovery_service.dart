@@ -166,8 +166,24 @@ class UdpDiscoveryService implements DiscoveryService {
 
   Future<void> _startMdnsBrowser() async {
     try {
-      final client = MDnsClient();
-      await client.start();
+      final client = MDnsClient(
+        rawDatagramSocketFactory: (
+          dynamic host,
+          int port, {
+          bool reuseAddress = true,
+          bool reusePort = true,
+          int ttl = 1,
+        }) {
+          return RawDatagramSocket.bind(
+            host,
+            port,
+            reuseAddress: reuseAddress,
+            reusePort: Platform.isWindows ? false : reusePort,
+            ttl: ttl,
+          );
+        },
+      );
+      await client.start(onError: (Object _) {});
       _mdnsClient = client;
       _mdnsActive = true;
       unawaited(_pollMdns());
@@ -175,7 +191,7 @@ class UdpDiscoveryService implements DiscoveryService {
         const Duration(seconds: 6),
         (_) => unawaited(_pollMdns()),
       );
-    } on SocketException {
+    } on Object {
       _mdnsActive = false;
     }
   }
@@ -231,7 +247,7 @@ class UdpDiscoveryService implements DiscoveryService {
           );
         }
       }
-    } on SocketException {
+    } on Object {
       // Ignore transient mDNS lookup failures while interfaces switch.
     }
   }
