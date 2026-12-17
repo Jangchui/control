@@ -113,7 +113,9 @@ class UdpDiscoveryService implements DiscoveryService {
     _plaintextBeaconBytes = utf8.encode(jsonEncode(_beaconMap));
 
     final socket = await RawDatagramSocket.bind(
-      InternetAddress.anyIPv4,
+      peerDiscoveryPort > 0
+          ? InternetAddress.loopbackIPv4
+          : InternetAddress.anyIPv4,
       discoveryPort,
       reuseAddress: true,
       reusePort: !Platform.isWindows,
@@ -122,12 +124,21 @@ class UdpDiscoveryService implements DiscoveryService {
     _socket = socket;
     _udpActive = true;
 
-    socket.listen((event) {
-      if (event != RawSocketEvent.read) return;
-      final datagram = socket.receive();
-      if (datagram == null) return;
-      _handleDatagram(datagram);
-    });
+    socket.listen(
+      (event) {
+        if (event != RawSocketEvent.read) return;
+        while (true) {
+          final datagram = socket.receive();
+          if (datagram == null) break;
+          _handleDatagram(datagram);
+        }
+      },
+      onError: (Object _) {
+        // Ignore transient Windows WSAECONNRESET / ICMP unreachable errors
+        // on UDP sockets so the discovery listener stays active.
+      },
+      cancelOnError: false,
+    );
 
     _sendBeacon();
     _beaconTimer = Timer.periodic(beaconInterval, (_) => _sendBeacon());
@@ -245,17 +256,18 @@ class UdpDiscoveryService implements DiscoveryService {
   }
 
   void _sendUdpBytes(RawDatagramSocket socket, List<int> bytes) {
-    try {
-      socket.send(bytes, InternetAddress('255.255.255.255'), discoveryPort);
-    } on SocketException {
-      // Ignore transient network interface errors when Wi-Fi is toggling.
-    }
     if (peerDiscoveryPort > 0) {
       try {
         socket.send(bytes, InternetAddress.loopbackIPv4, peerDiscoveryPort);
       } on SocketException {
         // Ignore transient loopback errors.
       }
+      return;
+    }
+    try {
+      socket.send(bytes, InternetAddress('255.255.255.255'), discoveryPort);
+    } on SocketException {
+      // Ignore transient network interface errors when Wi-Fi is toggling.
     }
   }
 

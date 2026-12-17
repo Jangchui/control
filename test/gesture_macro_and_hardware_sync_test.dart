@@ -180,7 +180,10 @@ void main() {
         server.buildPairingPayload(),
         overrideHost: InternetAddress.loopbackIPv4.address,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (!client.isConnected && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect(client.isConnected, isTrue);
       expect(clientBridge.hardwareSyncStates, contains(true));
 

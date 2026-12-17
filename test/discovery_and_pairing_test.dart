@@ -85,11 +85,13 @@ void main() {
       final receiverDiscovery = UdpDiscoveryService(
         discoveryPort: portA,
         peerDiscoveryPort: portB,
+        beaconInterval: const Duration(milliseconds: 200),
         enableMdns: false,
       );
       final controllerDiscovery = UdpDiscoveryService(
         discoveryPort: portB,
         peerDiscoveryPort: portA,
+        beaconInterval: const Duration(milliseconds: 200),
         enableMdns: false,
       );
 

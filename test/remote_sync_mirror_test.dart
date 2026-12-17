@@ -192,7 +192,10 @@ emulator-5554          offline transport_id:1
         server.buildPairingPayload(),
         overrideHost: InternetAddress.loopbackIPv4.address,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (!client.isConnected && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect(client.isConnected, isTrue);
 
       // Milestone 3: Remote input & keyboard shortcuts.

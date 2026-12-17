@@ -137,7 +137,11 @@ void main() {
         server.buildPairingPayload(),
         overrideHost: InternetAddress.loopbackIPv4.address,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (!client.isConnected && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(client.isConnected, isTrue);
 
       // Burst 10 rapid moves within <1ms -> leading move + 1 coalesced move.
       for (var i = 0; i < 10; i++) {
