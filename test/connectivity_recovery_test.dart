@@ -212,7 +212,14 @@ void main() {
       qrPayload,
       overrideHost: InternetAddress.loopbackIPv4.address,
     );
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    Future<void> waitUntil(bool Function() cond) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (!cond() && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+    }
+
+    await waitUntil(() => client.isWifiConnected);
 
     expect(client.isWifiConnected, isTrue);
     expect(client.recoveryState, ConnectionRecoveryState.connectedWifi);
@@ -227,11 +234,15 @@ void main() {
     clientNative.emitWifi(
       const WifiStateSnapshot(connected: true, ssid: 'CoffeeShopWiFi'),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     await client.onAppResumed();
     // Disconnect current socket to simulate walking out of HomeWiFi range.
     await server.disconnect();
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await waitUntil(
+      () =>
+          !client.isWifiConnected &&
+          client.recoveryState == ConnectionRecoveryState.waitingForSameWifi,
+    );
 
     expect(client.isWifiConnected, isFalse);
     expect(client.recoveryState, ConnectionRecoveryState.waitingForSameWifi);
@@ -246,7 +257,7 @@ void main() {
     clientNative.emitWifi(
       const WifiStateSnapshot(connected: true, ssid: 'HomeWiFi'),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await waitUntil(() => client.isWifiConnected);
 
     expect(client.isWifiConnected, isTrue);
     expect(client.recoveryState, ConnectionRecoveryState.connectedWifi);
