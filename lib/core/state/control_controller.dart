@@ -122,6 +122,8 @@ class ControlController extends ChangeNotifier {
   static const int _maxSessionLogEntries = 500;
   File? _sessionLogFile;
   Future<void> _sessionLogWriteQueue = Future<void>.value();
+  Future<void> _identityPersistQueue = Future<void>.value();
+  Future<void>? _disposeFuture;
   String _sharedClipboardText = '';
   bool _clipboardAutoSync = false;
   double _remoteVolume = 0.5;
@@ -216,6 +218,7 @@ class ControlController extends ChangeNotifier {
     String detail = '',
     bool coalesceIfSameAction = false,
   }) {
+    if (_disposed) return;
     final now = DateTime.now();
     if (coalesceIfSameAction &&
         _sessionLogs.isNotEmpty &&
@@ -637,7 +640,7 @@ class ControlController extends ChangeNotifier {
 
   void rotatePairingPin() {
     pairingPin = _identityService.generatePairingPin();
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Connects to an already-trusted peer using pinned TLS + stored secret.
@@ -799,7 +802,7 @@ class ControlController extends ChangeNotifier {
       if (serverFp == null) {
         await session.close();
         _pairingError = 'Server did not present a TLS certificate.';
-        notifyListeners();
+        _safeNotifyListeners();
         return;
       }
       final placeholderPeer = PeerDevice(
@@ -831,7 +834,7 @@ class ControlController extends ChangeNotifier {
     } on Exception catch (error) {
       _pairingError = 'Manual pairing failed: $error';
     }
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   Future<void> unpairDevice(String deviceId) async {
@@ -1238,6 +1241,7 @@ class ControlController extends ChangeNotifier {
       stealthMode: _stealthMode,
     );
     await _persistIdentityState();
+    if (_disposed) return;
 
     session.isAuthenticated = true;
     session.peerDeviceId = peerId;
@@ -1273,7 +1277,7 @@ class ControlController extends ChangeNotifier {
         'bluetoothAddress': _bluetoothStatus.localAddress,
       'capabilities': localCapabilities.map((c) => c.name).toList(),
     }));
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   void _handlePairHello(PeerSession session, ProtocolMessage message) {
@@ -1393,7 +1397,7 @@ class ControlController extends ChangeNotifier {
         'bluetoothAddress': _bluetoothStatus.localAddress,
       'capabilities': localCapabilities.map((c) => c.name).toList(),
     }));
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   Future<void> _handlePairResponse(
@@ -1459,6 +1463,7 @@ class ControlController extends ChangeNotifier {
       stealthMode: _stealthMode,
     );
     await _persistIdentityState();
+    if (_disposed) return;
 
     session.isAuthenticated = true;
     session.peerDeviceId = peerId;
@@ -1477,12 +1482,13 @@ class ControlController extends ChangeNotifier {
     );
     _syncDiscoveredPeersState();
     _updateRecoveryAndBackgroundState();
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
-  Future<void> _persistIdentityState() async {
+  Future<void> _persistIdentityState() {
+    if (_disposed) return _identityPersistQueue;
     final current = _identityState;
-    if (current == null) return;
+    if (current == null) return _identityPersistQueue;
     final updated = LocalIdentityState(
       deviceId: current.deviceId,
       certificatePem: current.certificatePem,
@@ -1495,7 +1501,10 @@ class ControlController extends ChangeNotifier {
       },
     );
     _identityState = updated;
-    await _identityStore.save(updated);
+    _identityPersistQueue = _identityPersistQueue.then(
+      (_) => _identityStore.save(updated),
+    );
+    return _identityPersistQueue;
   }
 
   void setSyncHardwareVolumeAndMedia(bool enabled) {
@@ -1753,7 +1762,7 @@ class ControlController extends ChangeNotifier {
   void setRemoteVolume(double level) {
     _remoteVolume = level.clamp(0.0, 1.0);
     _sendIfConnected(MessageTypes.deviceVolume, {'level': _remoteVolume});
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   void setRemoteBrightness(double level) {
@@ -1762,7 +1771,7 @@ class ControlController extends ChangeNotifier {
       MessageTypes.deviceBrightness,
       {'level': _remoteBrightness},
     );
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   void setAutoAcceptFiles(bool enabled) {
@@ -2145,29 +2154,40 @@ class ControlController extends ChangeNotifier {
     _pendingScrollDy = 0;
   }
 
-  @override
-  void dispose() {
-    if (_disposed) return;
+  /// Awaits all open sockets, background writes, and file handles to close
+  /// cleanly (needed on Windows before deleting temporary test directories).
+  Future<void> disposeAsync() => _disposeFuture ??= _performDispose();
+
+  Future<void> _performDispose() async {
     _disposed = true;
     _clipboardPollTimer?.cancel();
     _autoReconnectTimer?.cancel();
     _stopHeartbeat();
     _flushPendingInput();
-    unawaited(_nativeNotificationSub?.cancel());
-    unawaited(_networkEventSub?.cancel());
-    unawaited(_bluetoothFrameSub?.cancel());
-    unawaited(_hardwareEventSub?.cancel());
-    unawaited(_nativeBridge.setHardwareSyncActive(false));
-    unawaited(_discoverySub?.cancel());
-    unawaited(_incomingSessionSub?.cancel());
-    unawaited(_sessionMessagesSub?.cancel());
-    unawaited(_sessionChunksSub?.cancel());
-    unawaited(_sessionVideoSub?.cancel());
-    unawaited(_fileTransferManager.dispose());
-    unawaited(_activeSession?.close());
-    unawaited(_bluetoothBridge.disconnect());
-    unawaited(_discoveryService.stop());
-    unawaited(_transportServer.stop());
+    await _nativeNotificationSub?.cancel();
+    await _networkEventSub?.cancel();
+    await _bluetoothFrameSub?.cancel();
+    await _hardwareEventSub?.cancel();
+    await _nativeBridge.setHardwareSyncActive(false);
+    await _discoverySub?.cancel();
+    await _incomingSessionSub?.cancel();
+    await _sessionMessagesSub?.cancel();
+    await _sessionChunksSub?.cancel();
+    await _sessionVideoSub?.cancel();
+    await _fileTransferManager.dispose();
+    await _activeSession?.close();
+    await _bluetoothBridge.disconnect();
+    await _discoveryService.stop();
+    await _transportServer.stop();
+    await _sessionLogWriteQueue.catchError((Object _) {});
+    await _identityPersistQueue.catchError((Object _) {});
+  }
+
+  @override
+  void dispose() {
+    if (!_disposed) {
+      unawaited(disposeAsync());
+    }
     super.dispose();
   }
 }

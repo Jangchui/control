@@ -54,7 +54,9 @@ class FileTransferManager {
   final Map<String, _OutgoingState> _outgoingById = {};
   final Map<String, _IncomingSinkState> _incomingById = {};
   final Map<String, Future<void>> _incomingQueues = {};
+  final Set<Future<void>> _activeOutgoingOps = {};
   DateTime? _lastProgressNotify;
+  bool _disposed = false;
 
   bool autoAcceptFromTrusted = false;
 
@@ -323,6 +325,19 @@ class FileTransferManager {
   }
 
   Future<void> _onFileAccept(PeerSession session, ProtocolMessage message) async {
+    late final Future<void> op;
+    op = _runOutgoingTransfer(session, message).whenComplete(() {
+      _activeOutgoingOps.remove(op);
+    });
+    _activeOutgoingOps.add(op);
+    await op;
+  }
+
+  Future<void> _runOutgoingTransfer(
+    PeerSession session,
+    ProtocolMessage message,
+  ) async {
+    if (_disposed) return;
     final transferId = message.payload['transferId'] as String?;
     if (transferId == null) return;
 
@@ -355,7 +370,7 @@ class FileTransferManager {
       var chunksSent = 0;
 
       while (offset < totalSize) {
-        if (outgoing.cancelRequested || session.isClosed) {
+        if (_disposed || outgoing.cancelRequested || session.isClosed) {
           break;
         }
         if (outgoing.pauseRequested) {
@@ -588,6 +603,7 @@ class FileTransferManager {
   }
 
   void _notifyThrottled() {
+    if (_disposed) return;
     final now = DateTime.now();
     if (_lastProgressNotify != null &&
         now.difference(_lastProgressNotify!).inMilliseconds < 80) {
@@ -598,13 +614,24 @@ class FileTransferManager {
   }
 
   void _notify() {
+    if (_disposed) return;
     _lastProgressNotify = DateTime.now();
     _onChanged?.call();
   }
 
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     for (final state in _outgoingById.values) {
       state.cancelRequested = true;
+    }
+    if (_activeOutgoingOps.isNotEmpty) {
+      await Future.wait(_activeOutgoingOps.toList(growable: false));
+    }
+    if (_incomingQueues.isNotEmpty) {
+      await Future.wait(
+        _incomingQueues.values.map((f) => f.catchError((Object _) {})),
+      );
     }
     for (final id in _incomingById.keys.toList()) {
       await _cleanupIncomingSink(id, deletePart: false);

@@ -168,9 +168,9 @@ void main() {
         localPlatform: DevicePlatform.android,
         localDeviceName: 'AndroidController',
       );
-      addTearDown(() {
-        server.dispose();
-        client.dispose();
+      addTearDown(() async {
+        await server.disposeAsync();
+        await client.disposeAsync();
       });
 
       await server.startServices(bindAddress: InternetAddress.loopbackIPv4);

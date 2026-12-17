@@ -115,8 +115,8 @@ void main() {
         localDeviceName: 'AndroidClient',
       );
       addTearDown(() async {
-        serverController.dispose();
-        clientController.dispose();
+        await serverController.disposeAsync();
+        await clientController.disposeAsync();
       });
 
       await serverController.startServices(
@@ -193,7 +193,7 @@ void main() {
         localPlatform: DevicePlatform.android,
         localDeviceName: 'AndroidClient',
       );
-      addTearDown(restartedClient.dispose);
+      addTearDown(restartedClient.disposeAsync);
 
       await restartedClient.startServices(
         bindAddress: InternetAddress.loopbackIPv4,

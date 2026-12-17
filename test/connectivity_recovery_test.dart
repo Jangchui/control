@@ -200,8 +200,8 @@ void main() {
       localDeviceName: 'PhoneCtrl',
     );
     addTearDown(() async {
-      server.dispose();
-      client.dispose();
+      await server.disposeAsync();
+      await client.disposeAsync();
     });
 
     await server.startServices(bindAddress: InternetAddress.loopbackIPv4);
@@ -297,8 +297,8 @@ void main() {
       localDeviceName: 'PhoneBT',
     );
     addTearDown(() async {
-      server.dispose();
-      client.dispose();
+      await server.disposeAsync();
+      await client.disposeAsync();
     });
 
     await server.startServices(bindAddress: InternetAddress.loopbackIPv4);

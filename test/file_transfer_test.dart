@@ -107,6 +107,7 @@ void main() {
       addTearDown(() => recvDir.delete(recursive: true));
 
       final manager = FileTransferManager(receiveDirectory: recvDir);
+      addTearDown(manager.dispose);
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
       final acceptFuture = server.first;
@@ -180,8 +181,8 @@ void main() {
         clientRecvDir: clientRecvDir,
       );
       addTearDown(() async {
-        server.dispose();
-        client.dispose();
+        await server.disposeAsync();
+        await client.disposeAsync();
       });
 
       // Create a 200 KiB deterministic payload (>3 chunks at 64 KiB).
