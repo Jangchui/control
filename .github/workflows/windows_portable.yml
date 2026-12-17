@@ -1,0 +1,64 @@
+name: Build Windows Portable EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  windows-portable:
+    name: Windows Portable Bundle
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run automated tests
+        run: flutter test -j 2
+
+      - name: Build Windows release executable
+        run: flutter build windows --release
+
+      - name: Package portable folder with debug log support
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD "control-windows-portable"
+          $rel = Join-Path $PWD "build\windows\x64\runner\Release"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+
+          Copy-Item -Path "$rel\*" -Destination $stage -Recurse -Force
+          Set-Content -Path (Join-Path $stage ".portable") -Value "portable-mode=true`r`nlog-file=debug_log.txt"
+
+          $flutterVer = (flutter --version | Select-Object -First 1)
+          @(
+            "Control Windows Portable Build"
+            "Generated UTC: $(Get-Date -AsUTC -Format o)"
+            "Commit: $env:GITHUB_SHA"
+            "Flutter: $flutterVer"
+            "Executable: control.exe"
+            "Runtime Debug Log: debug_log.txt (auto-created in this folder via .portable)"
+          ) | Set-Content -Path (Join-Path $stage "debug_log.txt")
+
+          Get-ChildItem $stage
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-windows-portable
+          path: control-windows-portable/
+          if-no-files-found: error

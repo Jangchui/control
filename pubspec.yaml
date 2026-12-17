@@ -1,0 +1,35 @@
+name: control
+description: Offline-first local-network cross-device bridge for Desktop (Windows/macOS/Linux), Android, and iOS.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  crypto: ^3.0.8
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  mobile_scanner: ^7.5.1
+  multicast_dns: ^0.3.3+1
+  path_provider: ^2.1.6
+  pointycastle: ^4.0.0
+  qr: ^4.0.1
+
+  # Recommended additions for next milestones (uncomment when adding native plugins):
+  # nsd: ^2.3.1                # Native mDNS/Bonjour discovery
+  # qr_flutter: ^4.1.0         # QR code rendering for pairing
+  # mobile_scanner: ^6.0.2     # Camera QR code scanner on mobile
+  # file_picker: ^8.1.4        # Cross-platform file picker
+  # cryptography: ^2.7.0       # Ed25519 / X25519 / SHA-256 helpers
+  # path_provider: ^2.1.5      # OS Downloads / app data paths
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

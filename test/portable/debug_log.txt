@@ -1,0 +1,69 @@
+========================================================================
+Control Portable Build & Debug Log
+Generated: 2026-12-17T11:55:00Z
+========================================================================
+
+1. HOST & RESOURCE SUMMARY
+--------------------------
+OS Kernel      : Linux sandbox 6.18.33.2-microsoft-standard-WSL2 x86_64
+Physical RAM   : 7.6 GiB (Swap: 2.0 GiB)
+CPU Cores      : 16
+Gradle Config  : -Xmx2G -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=256m
+                 org.gradle.daemon=false, org.gradle.workers.max=2
+
+2. STATIC ANALYSIS & TEST RESULTS
+---------------------------------
+Command        : /home/jpan/flutter/bin/flutter analyze
+Result         : PASSED (No issues found! ran in 2.7s)
+
+Command        : /home/jpan/flutter/bin/flutter test -j 2
+Result         : PASSED (28 tests passed in 00:05)
+Covered Suites :
+  - test/remote_sync_mirror_test.dart
+  - test/widget_test.dart
+  - test/file_transfer_test.dart
+  - test/gesture_macro_and_hardware_sync_test.dart
+  - test/optimizations_and_features_test.dart
+  - test/protocol_test.dart
+  - test/tls_pairing_test.dart
+  - test/connectivity_recovery_test.dart
+
+3. ANDROID RELEASE APK BUILD
+----------------------------
+Command        : /home/jpan/flutter/bin/flutter build apk --release
+Duration       : 78.2s
+Exit Code      : 0
+Output File    : test/portable/app-release.apk
+File Size      : 73,278,560 bytes (73.3 MB reported by Flutter)
+SHA-256        : 5e85fe0f515a3e3cf3ba5748ee31bfa224a58c7e57be40bf365c3b80d0d84680
+SHA-1 (build)  : cac297397e0bb217057b8fb0327b718d03c38a69
+Signature      : Verified via Android build-tools 36.0.0 apksigner
+  Signer DN    : CN=Control App, OU=Local, O=JPan, L=Local, ST=Local, C=US
+  Cert SHA-256 : 9af3390e60fee9496fe8223bbbad03ced75ea5df21b29d839f5bfa75434cd770
+  Cert SHA-1   : e1b57b41e1b76aa2247d9f3b54bb71d532520e27
+
+4. WINDOWS PORTABLE EXE STATUS
+------------------------------
+Command Tested : /home/jpan/flutter/bin/flutter build windows --release
+Result         : BLOCKED (Exit Code 1)
+Reason         : "build windows" only supported on Windows hosts.
+WSL2 Check     : Inspected C:\Program Files\Microsoft Visual Studio,
+                 C:\Program Files (x86)\Microsoft Visual Studio, C:\flutter,
+                 C:\src\flutter, and C:\Users\*\flutter -> NONE_FOUND.
+Next Step      : On a Windows host with Flutter + Visual Studio ("Desktop
+                 development with C++"), run:
+                   test\portable\windows_portable\BUILD_WINDOWS_PORTABLE.bat
+                 That copies control.exe + DLLs + data/ into
+                 test\portable\windows_portable\ alongside the .portable marker.
+
+5. RUNTIME PORTABLE DEBUG LOGGING BEHAVIOR
+------------------------------------------
+Implemented in lib/core/crypto/identity_store.dart & lib/core/state/control_controller.dart:
+- When the desktop executable runs from a folder containing `.portable`
+  (or with CONTROL_PORTABLE_DIR set):
+  1. Runtime identity & paired peers are saved inside that folder
+     (`control_identity_v1.json`).
+  2. All session, security, pairing, input, sync, file-transfer, and mirror
+     events are written to `debug_log.txt` in the same portable folder
+     (capped/rotated at 1 MiB).
+========================================================================
